@@ -1,0 +1,22 @@
+mutant         bounded, real timers         bounded, short timers            proof, real timers                           time
+(envelope)     finds nothing                finds nothing                    PASS                                           24 s   # no change
+(frame)        -                            -                                PASS                                           56 s   # no change
+(core)         finds nothing                finds nothing                    PASS, cover reached                           134 s   # no change
+abs16          E1_envelope_is_the_spec      E1_envelope_is_the_spec          E1_envelope_is_the_spec                         1 s   # |v| computed in 16 signed bits, so -32768 stays negative
+two_clamps     E1_envelope_is_the_spec      E1_envelope_is_the_spec          E1_envelope_is_the_spec                         1 s   # speed and yaw rate limited, their product not
+half_crc       P0_is_a_frame at 10          P0_is_a_frame at 10              P0_is_a_frame at 10                             3 s   # only one of the two CRC bytes compared
+any_id         P0_is_a_frame at 10          P0_is_a_frame at 10              I_is at 4                                       2 s   # frames of another sender accepted
+heartbeat      finds nothing                P2_watchdog at 46                does not close (I_wdt_is_age)                  19 s   # any byte on the link feeds the watchdog
+repeat_ok      finds nothing                P2_watchdog at 22                does not close (P2_watchdog)                    4 s   # a repeated frame counts as a fresh one
+one_late       finds nothing                P2_watchdog at 46                does not close (P2_watchdog)                   24 s   # watchdog compares with > instead of >=
+wdt_16bit      finds nothing                finds nothing                    does not close (I_wdt_is_age)                  88 s   # watchdog counter is 16 bits wide and never reaches 999,999
+ignore_bad     finds nothing                P3_bad_command_trips at 32       does not close (P3_bad_command_trips)           7 s   # a command outside the envelope is dropped, not a reason to stop
+self_heal      finds nothing                P8_kept at 46                    does not close (P8_kept)                       22 s   # after a watchdog trip the machine re-arms by itself
+on_press       finds nothing                P4_only_the_button_rearms at 22  does not close (I_hold_at_rest)                 4 s   # reset takes effect while the button is still down
+taped_down     finds nothing                P4_only_the_button_rearms at 22  does not close (I_hold_is_press)                4 s   # a button held since before the trip counts as a reset
+rolling_start  finds nothing                P2_watchdog at 22                does not close (P2_watchdog)                    4 s   # torque returns on any fresh frame, moving or not
+estop_clocked  P1_estop_is_immediate        P1_estop_is_immediate            P1_estop_is_immediate                           2 s   # E-stop reaches the output only through flip-flops
+estop_forgets  finds nothing                P1_estop_is_latched at 9         does not close (P1_estop_is_latched)            4 s   # closing the E-stop loop again restores torque
+dead           finds nothing                P6_standstill_starts at 22       does not close (P6_standstill_starts)           4 s   # torque is never enabled at all
+
+16 mutants. Missed by the bounded check with real timers: 11, with short timers: 1, by the proof and cover: 0.

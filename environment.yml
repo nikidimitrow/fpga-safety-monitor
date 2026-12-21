@@ -1,0 +1,17 @@
+# Everything except SymbiYosys, which tools/setup.sh adds from source.
+name: fpga-safety-monitor
+channels: [conda-forge]
+dependencies:
+  - python=3.12
+  - yosys=0.72
+  - verilator=5.054
+  - iverilog=13
+  - cxx-compiler
+  - make
+  - git
+  - pip
+  - pip:
+      - z3-solver==5.5.0.0
+      - click
+      - cocotb==2.1.0
+      - yowasp-nextpnr-himbaechel-gatemate==0.11.1.0.post826

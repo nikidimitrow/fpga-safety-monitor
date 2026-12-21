@@ -1,0 +1,41 @@
+{
+  "normal_driving": {
+    "frames": 25,
+    "torque_dropped": false
+  },
+  "link_goes_silent": {
+    "monitor_us": 99999.9,
+    "heartbeat_us": 99999.9
+  },
+  "frozen_buffer": {
+    "monitor_us": 99999.9,
+    "heartbeat_us": null,
+    "heartbeat_still_on_after_s": 2.1
+  },
+  "every_single_bit_flip": {
+    "flipped": 80,
+    "accepted": 0,
+    "torque_dropped": false
+  },
+  "legal_speeds_illegal_curve": {
+    "off_vs_frame_end_us": -0.1,
+    "heartbeat_still_on": true
+  },
+  "forged_but_legal": {
+    "accepted": true
+  },
+  "estop_pressed": {
+    "pump_low_within_ns": 1,
+    "latched_ns": 270,
+    "restarts": false
+  },
+  "noise_on_the_wire": {
+    "random_bytes": 50000,
+    "torque_enabled": false,
+    "heartbeat_enabled": true
+  },
+  "clock_stops": {
+    "pump_edges_in_500_ms": 0,
+    "heartbeat_still_on": true
+  }
+}

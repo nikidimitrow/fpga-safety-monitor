@@ -1,0 +1,23 @@
+# Runs every proof, the fault injection and place-and-route on each push.
+name: verify
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash -leo pipefail {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: mamba-org/setup-micromamba@v3
+        with:
+          init-shell: bash
+      - name: Install the tools
+        run: tools/setup.sh
+      - name: Proofs, broken variants, fault injection, place and route
+        run: |
+          micromamba activate fpga-safety-monitor
+          make lint prove mutants sim synth crc

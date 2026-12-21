@@ -1,0 +1,68 @@
+# Three modules, three proofs, at the parameters that go into the bitstream.
+#
+#   envelope   E1: the module equals three integer inequalities, all 2^32 inputs
+#   frame      P0: a reported frame is the last ten bytes on the wire, and none is missed
+#   core       P1..P8: what the outputs do, for any bytes and any button
+#   core_pdr   the same properties, proved again by an unrelated engine
+#   top        the same properties in the synthesised top, with the parameters
+#              that the top computes from its clock and its millisecond settings
+#   zero       the same properties with no reset at all, from cleared registers
+#   cover      the good paths exist (short timers, so that traces stay readable)
+
+[tasks]
+envelope
+frame
+core      on_core
+core_pdr  on_core
+top
+zero
+cover     on_core
+
+[options]
+envelope: mode bmc
+envelope: depth 1
+frame: mode prove
+frame: aigsmt z3
+core: mode prove
+core: depth 5
+core_pdr: mode prove
+core_pdr: aigsmt z3
+top: mode prove
+top: depth 5
+zero: mode prove
+zero: depth 5
+cover: mode cover
+cover: depth 40
+
+[engines]
+envelope: smtbmc z3
+frame: abc pdr
+core: smtbmc z3
+core_pdr: abc pdr
+top: smtbmc z3
+zero: smtbmc z3
+cover: smtbmc z3
+
+[script]
+envelope: read_verilog -formal -sv -DFORMAL_ENVELOPE envelope.sv
+envelope: prep -top envelope
+frame: read_verilog -formal -sv -DFORMAL_FRAME -DFORMAL_INVARIANTS frame_check.sv
+frame: prep -top frame_check
+on_core: read_verilog -formal -sv -DFORMAL_CORE -DFORMAL_INVARIANTS safety_core.sv frame_check.sv envelope.sv
+cover: chparam -set WDT_CYCLES 24 -set HOLD_CYCLES 3 -set PUMP_HALF 2 -set GAP_CYCLES 20 safety_core
+on_core: prep -flatten -top safety_core
+top: read_verilog -formal -sv -DFORMAL_CORE -DFORMAL_INVARIANTS safety_monitor.sv uart_rx.sv safety_core.sv frame_check.sv envelope.sv
+top: prep -flatten -top safety_monitor
+zero: read_verilog -formal -sv -DFORMAL_CORE -DFORMAL_INVARIANTS -DFORMAL_NO_RESET safety_core.sv frame_check.sv envelope.sv
+zero: prep -flatten -top safety_core
+zero: setundef -init -zero
+
+[files]
+../rtl/safety_monitor.sv
+../rtl/uart_rx.sv
+../rtl/safety_core.sv
+../rtl/frame_check.sv
+../rtl/envelope.sv
+safety_core_props.svh
+frame_check_props.svh
+envelope_props.svh

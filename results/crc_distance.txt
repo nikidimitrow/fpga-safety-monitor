@@ -1,0 +1,9 @@
+Undetected error patterns in a 72-bit codeword (56 data + 16 CRC)
+
+flipped bits            0x1021 (CCITT)    0x8005 (Modbus, USB)            0x3D65 (DNP)      all patterns
+1                                    0                       0                       0                72
+2                                    0                       0                       0              2556
+3                                    0                       0                       0             59640
+4                                  116                     533                       0           1028790
+5                                    0                       0                       0          13991544
+6                                 5150                   18241                    4577         156238908
