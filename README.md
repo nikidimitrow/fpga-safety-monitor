@@ -24,7 +24,7 @@ a board, not certified, and not a safety device on its own: see [Limits](#limits
 tools/setup.sh                          # tools into their own environment, needs micromamba
 micromamba activate fpga-safety-monitor
 make prove                              # 2 minutes on two cores
-make mutants                            # 7 minutes: 16 deliberate mistakes, all must be caught
+make mutants                            # 7 minutes: 17 deliberate mistakes, all must be caught
 make sim                                # 2 minutes: fault injection at the UART pin
 make synth crc                          # under a minute
 make netlist-mutants                    # 12 minutes: 264 random netlist faults
@@ -51,6 +51,7 @@ make demo                               # about 8 minutes
 | P6 | With nothing wrong, the button re-arms, a standstill frame starts, and good commands pass on the next edge | |
 | P7 | With torque on, the pump pin switches every `PUMP_HALF` cycles; with torque off, the pin and the command are zero | |
 | P8 | The fault code names the first cause of the trip and keeps it | |
+| P9 | A reset that no start follows within `WAIT_CYCLES` cycles expires, and the button is needed again | |
 | P0 | A reported frame is the last ten bytes on the wire, and a clean one that follows silence or another good frame is never missed | `frame_check_props.svh` |
 | E1 | The envelope equals three integer inequalities, for all 2^32 inputs | `envelope_props.svh` |
 
@@ -60,8 +61,8 @@ in every cycle. The core is proved twice, by k-induction (z3) and by PDR (ABC). 
 proved are the numbers that are built. The `zero` task repeats it with no reset at all,
 from cleared registers.
 
-P1 to P5 are the safety rules. A monitor that never enables the motors satisfies all
-five, which is why P6 to P8 and the cover goals exist.
+P1 to P5 and P9 are the safety rules. A monitor that never enables the motors satisfies
+all six, which is why P6 to P8 and the cover goals exist.
 
 ## The frame
 
@@ -89,6 +90,7 @@ accepted; the test `forged_but_legal` is there to say so.
 | --- | --- | --- |
 | `WDT_MS` | 100 | longest time between commands |
 | `HOLD_MS` | 50 | how long the reset button is held |
+| `WAIT_MS` | 5000 | how long the reset then waits for a start before it expires |
 | `MAX_GAP` | 5 | largest step of the counter |
 | `V_MAX`, `W_MAX` | 2000, 1500 | mm/s, mrad/s |
 | `ALAT_MAX` | 1,500,000 | limit on `v * w` in um/s^2, so 1.5 m/s^2 |

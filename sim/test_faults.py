@@ -21,7 +21,7 @@ CLK_NS = 100
 BIT_NS = 1000
 PERIOD_MS = 20
 TRIPPED, READY, RUN = 0, 1, 2
-F_ESTOP, F_WATCHDOG, F_ENVELOPE = 1, 2, 3
+F_ESTOP, F_WATCHDOG, F_ENVELOPE, F_NO_START = 1, 2, 3, 5
 RESULTS = os.environ.get("RESULTS_JSON")
 
 
@@ -319,6 +319,29 @@ async def restart_while_commanded_to_move(dut):
     assert not b.on and int(dut.state_o.value) == READY
     await b.drive(0, 0, 1)
     assert b.on and b.output == (0, 0)
+
+
+@cocotb.test()
+async def reset_without_a_start(dut):
+    """The operator resets, but the controller never commands the standstill that starts
+    the machine. The reset expires, however many good frames arrive in the meantime."""
+    b = await bench(dut)
+    dut.reset_btn_i.value = 1
+    await Timer(60, unit="ms")
+    dut.reset_btn_i.value = 0
+    await Edge(dut.state_o)
+    t0 = now_us()
+    assert int(dut.state_o.value) == READY
+    controller = cocotb.start_soon(b.drive(800, 200, 255))
+    await First(Edge(dut.state_o), Timer(6, unit="sec"))
+    waited = now_us() - t0
+    assert int(dut.state_o.value) == TRIPPED and b.fault == F_NO_START
+    assert abs(waited - 5_000_000) < 1
+    await controller
+    await b.drive(0, 0, 5)
+    assert not b.on, "a standstill command after that must not start anything"
+    await b.arm()
+    record("reset_without_a_start", expired_after_us=round(waited, 1), late_start=False)
 
 
 @cocotb.test()

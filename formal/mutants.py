@@ -27,7 +27,7 @@ RTL = os.path.join(HERE, "..", "rtl")
 RTL_FILES = ["safety_core.sv", "frame_check.sv", "envelope.sv"]
 PROPS = ["safety_core_props.svh", "frame_check_props.svh", "envelope_props.svh"]
 
-SHORT = ("chparam -set WDT_CYCLES 24 -set HOLD_CYCLES 3 -set PUMP_HALF 2 "
+SHORT = ("chparam -set WDT_CYCLES 24 -set HOLD_CYCLES 3 -set WAIT_CYCLES 24 -set PUMP_HALF 2 "
          "-set GAP_CYCLES 20 safety_core")
 
 # name, part, file, what went wrong, [(old text, new text), ...]
@@ -74,6 +74,9 @@ MUTANTS = [
     ("taped_down", "core", "safety_core.sv",
      "a button held since before the trip counts as a reset",
      [("end else if (btn_idle_q && !hold_done) begin", "end else if (!hold_done) begin")]),
+    ("armed_forever", "core", "safety_core.sv",
+     "a reset never expires, so the start may come hours later",
+     [("READY: if (wait_expired) begin", "READY: if (1'b0) begin")]),
     ("rolling_start", "core", "safety_core.sv",
      "torque returns on any fresh frame, moving or not",
      [("if (fresh && zero_cmd) begin", "if (fresh && env_ok) begin")]),

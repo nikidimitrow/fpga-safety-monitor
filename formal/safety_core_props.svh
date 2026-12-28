@@ -13,7 +13,7 @@
 //   env_ok    the command satisfies the three speed limits             (E1)
 //
 // Layout: a reference model that is built from the pins and shares no logic with
-// the design, then the safety properties (P1..P5), then what a monitor must still
+// the design, then the safety properties (P1..P5, P9), then what a monitor must still
 // do when nothing is wrong (P6..P8), then invariants that let induction close.
 
   reg [2:0] f_edges = '0;                       // clock edges seen so far, saturating
@@ -42,11 +42,17 @@
   wire        f_fresh    = frame_ok && f_have_ref && f_step >= 16'd1 && f_step <= MAX_GAP;
   wire        f_still    = (f_v == 0) && (f_w == 0);
 
+  // Waiting: the monitor is armed and the start has not come yet.
+  reg  [31:0] f_waited   = '0;                  // cycles since it was armed
+  wire        f_expires  = (state_o == READY) && (f_waited == WAIT_CYCLES - 1);
+  always @(posedge clk_i) f_waited <= (rst_ni && state_o == READY) ? f_waited + 1'b1 : '0;
+
   // Sign of life: the only event that may start the machine or keep it running.
   reg  [31:0] f_age      = '1;                  // cycles since the last one
   wire        f_time_up  = (f_age >= WDT_CYCLES - 1);
   wire        f_life     = rst_ni && f_closed && f_fresh && env_ok
-                           && ((state_o == READY && f_still) || (torque_ok_o && !f_time_up));
+                           && ((state_o == READY && f_still && !f_expires)
+                               || (torque_ok_o && !f_time_up));
   reg signed [15:0] f_life_v = '0, f_life_w = '0;   // the command that it carried
   always @(posedge clk_i) begin
     if (f_life) begin
@@ -63,7 +69,8 @@
   end
 
   // Re-armed: the reset button has been up, then down for HOLD_CYCLES, then up
-  // again, all since torque was last removed and with the E-stop loop closed.
+  // again, all with the E-stop loop closed and since torque was last removed or the
+  // last reset expired.
   reg         f_seen_up  = 1'b0;
   reg  [31:0] f_down_for = '0;
   reg         f_rearmed  = 1'b0;
@@ -72,7 +79,7 @@
   wire        f_reset_ok = f_closed && !f_pressed && f_seen_up && f_down_for >= HOLD_CYCLES;
   always @(posedge clk_i) begin
     f_was_on <= rst_ni && torque_ok_o;
-    if (!rst_ni || !f_closed || torque_ok_o) begin
+    if (!rst_ni || !f_closed || torque_ok_o || f_expires) begin
       f_seen_up  <= 1'b0;
       f_down_for <= '0;
     end else if (!f_pressed) begin
@@ -81,8 +88,8 @@
     end else if (f_seen_up && f_down_for != '1) begin
       f_down_for <= f_down_for + 1'b1;
     end
-    if (!rst_ni || !f_closed || f_lost) f_rearmed <= 1'b0;
-    else if (f_reset_ok)                f_rearmed <= 1'b1;
+    if (!rst_ni || !f_closed || f_lost || f_expires) f_rearmed <= 1'b0;
+    else if (f_reset_ok)                             f_rearmed <= 1'b1;
   end
 
   // ==========================================================================
@@ -109,8 +116,8 @@
   end
 
   // P4. Once torque has been removed, for any reason and at power-up, it stays off
-  //     until the operator has worked the reset button. Nothing that the ROS side
-  //     sends appears in this condition.
+  //     until the operator has worked the reset button; a reset that has expired does
+  //     not count. Nothing that the ROS side sends appears in this condition.
   always @(posedge clk_i) if (f_edges != 0)
     P4_only_the_button_rearms: assert (!torque_ok_o || f_rearmed);
 
@@ -119,18 +126,25 @@
     if (f_edges != 0 && !$past(torque_ok_o) && torque_ok_o)
       P5_starts_from_standstill: assert ($past(f_life && f_still) && v_o == 0 && w_o == 0);
 
+  // P9. A reset does not keep. If no start follows within WAIT_CYCLES, the monitor is
+  //     tripped again, and from then on P4 asks for the button again.
+  always @(posedge clk_i) if (f_edges != 0)
+    P9_reset_expires: assert (state_o != READY || f_waited < WAIT_CYCLES);
+
   // ==========================================================================
-  // Service. A monitor that never enables the motors satisfies P1..P5.
+  // Service. A monitor that never enables the motors satisfies P1..P5 and P9.
   // ==========================================================================
 
   // P6. When nothing is wrong the monitor does not get in the way: the button
-  //     re-arms, a standstill frame starts, good commands pass on the next clock
-  //     edge, and nothing else changes anything.
+  //     re-arms, the reset then waits, a standstill frame starts, good commands pass
+  //     on the next clock edge, and nothing else changes anything.
   always @(posedge clk_i) if (f_edges != 0 && $past(rst_ni && f_closed)) begin
     if ($past(state_o == TRIPPED && f_reset_ok))
       P6_button_rearms: assert (state_o == READY);
-    if ($past(state_o == READY && f_fresh && f_still))
+    if ($past(state_o == READY && !f_expires && f_fresh && f_still))
       P6_standstill_starts: assert (torque_ok_o);
+    if ($past(state_o == READY && !f_expires && !(f_fresh && f_still)))
+      P6_reset_waits: assert (state_o == READY);
     if ($past(torque_ok_o && !f_time_up && f_fresh && env_ok))
       P6_good_command_passes: assert (torque_ok_o && v_o == $past(f_v) && w_o == $past(f_w));
     if ($past(torque_ok_o && !f_time_up && !f_fresh))
@@ -158,6 +172,7 @@
       P8_power_on: assert (fault_o == F_POWER_ON);
     else if ($past(state_o) != TRIPPED && state_o == TRIPPED)
       P8_first_cause: assert (fault_o == ($past(!f_closed)          ? F_ESTOP    :
+                                          $past(state_o == READY)   ? F_NO_START :
                                           $past(f_fresh && !env_ok) ? F_ENVELOPE : F_WATCHDOG));
     else
       P8_kept: assert (fault_o == $past(fault_o));
@@ -181,6 +196,7 @@
     I_loop_sync:     assert (estop_sync_q == f_loop);
     I_btn_sync:      assert (btn_sync_q == f_btn);
     I_wdt_is_age:    assert (state_q != RUN || wdt_q == f_age);
+    I_wait_matches:  assert (state_q != READY || wait_q == f_waited);
     I_hold_is_press: assert (state_q != TRIPPED
                              || hold_q == ((f_down_for > HOLD_CYCLES) ? HOLD_CYCLES : f_down_for));
     I_idle_is_up:    assert (state_q != TRIPPED || btn_idle_q == f_seen_up);

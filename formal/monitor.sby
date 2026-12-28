@@ -2,7 +2,7 @@
 #
 #   envelope   E1: the module equals three integer inequalities, all 2^32 inputs
 #   frame      P0: a reported frame is the last ten bytes on the wire, and none is missed
-#   core       P1..P8: what the outputs do, for any bytes and any button
+#   core       P1..P9: what the outputs do, for any bytes and any button
 #   core_pdr   the same properties, proved again by an unrelated engine
 #   top        the same properties in the synthesised top, with the parameters
 #              that the top computes from its clock and its millisecond settings
