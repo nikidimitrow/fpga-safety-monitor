@@ -37,7 +37,7 @@ class Fpga:
                        stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.port = json.loads(self.p.stdout.readline())["port"]
         self.events, self.cv = [], threading.Condition()
-        self.lag = None
+        self.pause = None
         threading.Thread(target=self.listen, daemon=True).start()
 
     def listen(self):
@@ -47,7 +47,7 @@ class Fpga:
                 if "state" in e:
                     self.events.append(e)
                 else:
-                    self.lag = e["worst_lag_ms"]
+                    self.pause = e["worst_pause_ms"]
                 self.cv.notify_all()
 
     def say(self, text):
@@ -80,18 +80,18 @@ def stop(*procs):
 
 def get_going(fpga):
     """Reset, start a planner, drive for a second. Also count the attempts that failed:
-    ROS 2 on a desktop kernel now and then pauses for longer than the watchdog allows."""
+    ROS 2 on a desktop kernel now and then pauses for longer than the watchdog allows, or
+    needs longer to start than a reset waits."""
     for nuisance in range(10):
         fpga.say("press 60")
         time.sleep(0.1)
         planner = node("planner.py")
-        if not fpga.wait(1, 15):
-            raise SystemExit("torque never came on")
-        time.sleep(1.0)
-        if fpga.torque:
-            return planner, nuisance
+        if fpga.wait(1, 6):                     # the reset expires after 5 s
+            time.sleep(1.0)
+            if fpga.torque:
+                return planner, nuisance
         stop(planner)
-    raise SystemExit("ten nuisance trips in a row: this machine is too busy for the demo")
+    raise SystemExit("ten failed starts in a row: this machine is too busy for the demo")
 
 
 def scenario(name, mode, inject, seconds=3.0):
@@ -139,7 +139,7 @@ def scenario(name, mode, inject, seconds=3.0):
     print(f"{name:30} {'; '.join(said)}", flush=True)
     return {"runs": N, "stopped": stopped, "still_driving": still_on, "watched_for_s": seconds,
             "delay_ms_by_cause": delays, "injected_command_executed": obeyed,
-            "nuisance_trips": nuisance, "worst_sim_lag_ms": fpga.lag}
+            "nuisance_trips": nuisance, "worst_pause_ms": fpga.pause}
 
 
 # Each injection says when it struck ("at") and what it left behind.

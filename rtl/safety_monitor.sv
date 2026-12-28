@@ -9,6 +9,7 @@ module safety_monitor #(
     parameter int unsigned BAUD     = 1_000_000,
     parameter int unsigned WDT_MS   = 100,
     parameter int unsigned HOLD_MS  = 50,
+    parameter int unsigned WAIT_MS  = 5_000,
     parameter int unsigned PUMP_HZ  = 10_000,
     parameter int unsigned MAX_GAP  = 5,
     parameter int unsigned V_MAX    = 2_000,
@@ -48,6 +49,7 @@ module safety_monitor #(
   safety_core #(
       .WDT_CYCLES (CLK_HZ / 1000 * WDT_MS),
       .HOLD_CYCLES(CLK_HZ / 1000 * HOLD_MS),
+      .WAIT_CYCLES(CLK_HZ / 1000 * WAIT_MS),
       .GAP_CYCLES (CLK_HZ / BAUD * 200),        // the length of two frames
       .PUMP_HALF  (CLK_HZ / PUMP_HZ / 2),
       .MAX_GAP    (MAX_GAP),

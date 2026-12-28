@@ -21,7 +21,7 @@ CLK_NS = 100
 BIT_NS = 1000
 PERIOD_MS = 20
 TRIPPED, READY, RUN = 0, 1, 2
-F_ESTOP, F_WATCHDOG, F_ENVELOPE = 1, 2, 3
+F_ESTOP, F_WATCHDOG, F_ENVELOPE, F_NO_START = 1, 2, 3, 5
 RESULTS = os.environ.get("RESULTS_JSON")
 
 
@@ -184,6 +184,21 @@ async def every_single_bit_flip(dut):
 
 
 @cocotb.test()
+async def stray_start_bytes(dut):
+    """0xA5 is how a frame begins. A few of them just before a good frame do not hide it."""
+    b = await bench(dut)
+    await b.arm()
+    counts = (1, 2, 5)
+    for n in counts:
+        await b.send(b"\xa5" * n)
+        await b.command(500 + n, 100)
+        await Timer(10, unit="us")
+        assert b.on and b.output == (500 + n, 100)
+        await b.drive(800, 200, 1)
+    record("stray_start_bytes", before_the_frame=list(counts), frames_lost=0)
+
+
+@cocotb.test()
 async def legal_speeds_illegal_curve(dut):
     """1.8 m/s is legal, 1.2 rad/s is legal, together they pull 2.16 m/s^2."""
     b = await bench(dut)
@@ -322,6 +337,29 @@ async def restart_while_commanded_to_move(dut):
 
 
 @cocotb.test()
+async def reset_without_a_start(dut):
+    """The operator resets, but the controller never commands the standstill that starts
+    the machine. The reset expires, however many good frames arrive in the meantime."""
+    b = await bench(dut)
+    dut.reset_btn_i.value = 1
+    await Timer(60, unit="ms")
+    dut.reset_btn_i.value = 0
+    await Edge(dut.state_o)
+    t0 = now_us()
+    assert int(dut.state_o.value) == READY
+    controller = cocotb.start_soon(b.drive(800, 200, 255))
+    await First(Edge(dut.state_o), Timer(6, unit="sec"))
+    waited = now_us() - t0
+    assert int(dut.state_o.value) == TRIPPED and b.fault == F_NO_START
+    assert abs(waited - 5_000_000) < 1
+    await controller
+    await b.drive(0, 0, 5)
+    assert not b.on, "a standstill command after that must not start anything"
+    await b.arm()
+    record("reset_without_a_start", expired_after_us=round(waited, 1), late_start=False)
+
+
+@cocotb.test()
 async def noise_on_the_wire(dut):
     """50,000 random bytes at full line rate while armed and waiting."""
     b = await bench(dut)
@@ -334,6 +372,23 @@ async def noise_on_the_wire(dut):
     assert not turned_on
     record("noise_on_the_wire", random_bytes=50_000, torque_enabled=False,
            heartbeat_enabled=int(dut.heartbeat_ok_o.value) == 1)
+
+
+@cocotb.test()
+async def clock_at_half_speed(dut):
+    """The oscillator drops to 5 MHz while the controller keeps driving. The UART cannot read
+    the computer any more, so no frame counts and the watchdog trips. It counts the same
+    slow clock, though, and takes twice as long."""
+    b = await bench(dut)
+    await b.arm()
+    await b.command(800, 200)
+    b.clock.stop()
+    Clock(dut.clk_i, 2 * CLK_NS, unit="ns").start()
+    cocotb.start_soon(b.drive(800, 200, 20))
+    t = await b.wait_off(300)
+    assert t is not None and 199_900 <= t <= 200_100 and b.fault == F_WATCHDOG
+    record("clock_at_half_speed", monitor_us=t,
+           heartbeat_still_on=int(dut.heartbeat_ok_o.value) == 1)
 
 
 @cocotb.test()

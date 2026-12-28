@@ -23,11 +23,11 @@ a board, not certified, and not a safety device on its own: see [Limits](#limits
 ```
 tools/setup.sh                          # tools into their own environment, needs micromamba
 micromamba activate fpga-safety-monitor
-make prove                              # 2 minutes on two cores
-make mutants                            # 7 minutes: 16 deliberate mistakes, all must be caught
-make sim                                # 2 minutes: fault injection at the UART pin
+make prove                              # 4 minutes on two cores
+make mutants                            # 11 minutes: 18 deliberate mistakes, all must be caught
+make sim                                # 4 minutes: fault injection at the UART pin
 make synth crc                          # under a minute
-make netlist-mutants                    # 12 minutes: 264 random netlist faults
+make netlist-mutants                    # 21 minutes: 264 random netlist faults
 ```
 
 The ROS 2 demo kills, freezes and hijacks real nodes while the RTL runs in real time
@@ -36,7 +36,7 @@ behind a serial port:
 ```
 make sil                                # in the environment above
 source /opt/ros/jazzy/setup.bash        # any shell with ROS 2 Jazzy and python3-serial
-make demo                               # about 8 minutes
+make demo                               # about 7 minutes
 ```
 
 ## What is proved
@@ -51,7 +51,8 @@ make demo                               # about 8 minutes
 | P6 | With nothing wrong, the button re-arms, a standstill frame starts, and good commands pass on the next edge | |
 | P7 | With torque on, the pump pin switches every `PUMP_HALF` cycles; with torque off, the pin and the command are zero | |
 | P8 | The fault code names the first cause of the trip and keeps it | |
-| P0 | A reported frame is the last ten bytes on the wire, and a clean one that follows silence or another good frame is never missed | `frame_check_props.svh` |
+| P9 | A reset that no start follows within `WAIT_CYCLES` cycles expires, and the button is needed again | |
+| P0 | A reported frame is the last ten bytes on the wire. A clean one is missed only if a false start, `A5 51`, lies in the nine bytes before it, and never after silence or another good frame | `frame_check_props.svh` |
 | E1 | The envelope equals three integer inequalities, for all 2^32 inputs | `envelope_props.svh` |
 
 The one assumption is a power-on reset. Bytes, E-stop, button and later resets are free
@@ -60,8 +61,8 @@ in every cycle. The core is proved twice, by k-induction (z3) and by PDR (ABC). 
 proved are the numbers that are built. The `zero` task repeats it with no reset at all,
 from cleared registers.
 
-P1 to P5 are the safety rules. A monitor that never enables the motors satisfies all
-five, which is why P6 to P8 and the cover goals exist.
+P1 to P5 and P9 are the safety rules. A monitor that never enables the motors satisfies
+all six, which is why P6 to P8 and the cover goals exist.
 
 ## The frame
 
@@ -89,6 +90,7 @@ accepted; the test `forged_but_legal` is there to say so.
 | --- | --- | --- |
 | `WDT_MS` | 100 | longest time between commands |
 | `HOLD_MS` | 50 | how long the reset button is held |
+| `WAIT_MS` | 5000 | how long the reset then waits for a start before it expires |
 | `MAX_GAP` | 5 | largest step of the counter |
 | `V_MAX`, `W_MAX` | 2000, 1500 | mm/s, mrad/s |
 | `ALAT_MAX` | 1,500,000 | limit on `v * w` in um/s^2, so 1.5 m/s^2 |
@@ -115,21 +117,23 @@ To monitor something other than a wheeled machine, replace `rtl/envelope.sv` and
 Recorded on a two-core cloud machine; raw files and tool versions are in [`results/`](results/).
 
 **ROS 2 Jazzy, real nodes, RTL in real time, 20 runs each.** Times run from the injection
-to the clock edge that removes torque.
+to the clock edge that removes torque. When the host pauses, the simulated clock pauses with
+it, so a time can come out too long, but never more than 1 ms too short.
 
 | Injection | Fast DDS | CycloneDDS |
 | --- | --- | --- |
-| Planner killed (`kill -9`) | 20 of 20 stopped, 81.1 to 100.4 ms | 20 of 20 stopped, 82.4 to 102.4 ms |
-| Planner frozen (`SIGSTOP`) | 20 of 20 stopped, 82.4 to 101.3 ms | 20 of 20 stopped, 83.5 to 101.9 ms |
-| Bridge killed (`kill -9`) | 20 of 20 stopped, 81.4 to 99.4 ms | 20 of 20 stopped, 81.4 to 100.5 ms |
+| Planner killed (`kill -9`) | 20 of 20 stopped, 81.6 to 104.2 ms | 20 of 20 stopped, 83.4 to 103.9 ms |
+| Planner frozen (`SIGSTOP`) | 20 of 20 stopped, 82.4 to 101.4 ms | 20 of 20 stopped, 82.3 to 101.8 ms |
+| Bridge killed (`kill -9`) | 20 of 20 stopped, 83.1 to 101.8 ms | 20 of 20 stopped, 81.3 to 100.3 ms |
 | Planner killed, bridge counts its own frames | 0 of 20 stopped in 5 s | 0 of 20 stopped in 5 s |
-| Rogue node, 1.8 m/s with 1.2 rad/s | 20 of 20 stopped, 1.5 to 3.7 ms | 20 of 20 stopped, 1.4 to 6.6 ms |
+| Rogue node, 1.8 m/s with 1.2 rad/s | 20 of 20 stopped, 1.5 to 3.0 ms | 20 of 20 stopped, 1.3 to 7.8 ms |
 | Rogue node, legal speeds | executed in 19 of 20 | executed in 20 of 20 |
 
 The fourth row is a broken contract and the last one is the limit of any envelope: the
-monitor cannot fix either. In the last row the watchdog also tripped 2 times on Fast DDS
+monitor cannot fix either. In the last row the watchdog also tripped 4 times on Fast DDS
 and 0 times on CycloneDDS without any injected fault, because no new command arrived for
-more than 100 ms around the time the extra node came or went.
+more than 100 ms around the time the extra node came or went. One run in the row above it,
+on Fast DDS, had to be started a second time.
 
 **Fault injection at the UART pin, shipped timers.** The heartbeat column is
 `sim/heartbeat_only.sv` on the same wire.
@@ -140,20 +144,31 @@ more than 100 ms around the time the extra node came or went.
 | Last frame repeated forever | still on after 2.1 s | off after 100.0 ms |
 | 1.8 m/s with 1.2 rad/s | still on | off before the last stop bit ends |
 | 50,000 random bytes before the start | turns torque on | torque stays off |
+| Reset pressed, no standstill command follows | not covered | reset expires after 5.000 s |
 | Each of 80 frame bits flipped once | not noticed | none accepted, torque stays on |
+| Stray `0xA5` bytes right before a frame | not noticed | frame accepted |
 | E-stop loop opens | not covered | pin low with no clock edge, latched after 3 |
+| Clock drops to half speed | still on | off after 200.0 ms |
 | Clock stops | level stays on | no edges |
 
-**Deliberate mistakes, 16.** Missed by a bounded check of the first 80 cycles at the real
-timers: 11. By 60 cycles with shortened timers: 1, a 16-bit watchdog counter that never
-reaches 999,999. By the proof: 0.
+**Deliberate mistakes, 18.** Missed by a bounded check of the first 80 cycles at the real
+timers: 12. By 60 cycles with shortened timers: 1, a 16-bit watchdog counter that never
+reaches 999,999. By the proof: 0. The proof catches a mistake by no longer closing, and for
+6 of the 18 all it names is a helper invariant: the design no longer matches the reference
+model, which is not yet a broken rule. Five of those six break a rule in a bounded check.
+For the 16-bit counter it takes `make sim`, where `link_goes_silent` fails.
 
-**Random netlist faults, 264.** 243 are rejected by the proof. Of the other 21, 16 are
-proved to have the same outputs. The remaining 5 change `last_seq_q` after a trip or
-`data_q` between frames; both are overwritten before they are read.
+**Random netlist faults, 264.** With 246 of them the proof no longer closes. Two of those
+ran out of the 400 seconds that the script allows; with a longer limit both fail, after 874
+and 973 seconds. Of the other 18, 16 are proved to have the same outputs. The remaining 2
+change `last_seq_q` after a trip and `data_q` between frames; both are overwritten before
+they are read.
 
-**GateMate CCGM1A1.** 1,210 of 40,960 LUT halves, 216 flip-flops, one clock buffer; 21 to
-23 MHz over five placement seeds, 10 needed. Pins other than the clock are not assigned.
+**GateMate CCGM1A1.** 1,377 of 40,960 LUT halves, 242 flip-flops, one clock buffer. Timing
+is met at the 10 MHz needed. nextpnr's summary says 35 to 38 MHz over five placement seeds,
+but do not count on it: for this netlist its critical path leaves out the multiplier of the
+envelope. The version before had that path in the report and reached 21 to 23 MHz. Pins
+other than the clock are not assigned.
 
 ## Limits
 
@@ -161,6 +176,15 @@ proved to have the same outputs. The remaining 5 change `last_seq_q` after a tri
   safety-rated version needs a second channel or diagnostics.
 - **The proof is about the RTL.** The tools that turn it into a bitstream are not qualified.
 - **STO is not a brake.** The machine coasts, and on a slope it rolls.
+- **The link to the drives is not finished.** `v_o` and `w_o` leave on 32 parallel pins with
+  no strobe and no checksum. A drive with its own clock can read half of one command and
+  half of the next, and no proof here covers that. A bus interface belongs in this place.
+- **A slow clock stops the machine late.** A few percent off, the UART can no longer read
+  the computer and the watchdog trips, but it counts the same slow clock: 200 ms instead of
+  100 at half the speed, with the pump still running at 5 kHz. The charge pump has to drop
+  out at a frequency that fits the reaction time you need.
+- **Each command is judged on its own.** Acceleration has no limit: from +2 m/s to -2 m/s in
+  one frame is accepted, so the drives have to ramp.
 - **It checks the command, not the motion.** If a drive disobeys, the monitor does not know.
 - **Legal is not the same as right.** A command inside the envelope can still drive into a
   wall. Obstacle detection is a different safety function.

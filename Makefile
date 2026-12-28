@@ -14,7 +14,7 @@ lint:                 ## Verilator with every warning on, and Icarus as a second
 prove:                ## every property, no time bound, shipped parameters
 	cd formal && $(SBY) -f monitor.sby
 
-mutants:              ## 16 deliberate mistakes; every one must be caught
+mutants:              ## 18 deliberate mistakes; every one must be caught
 	cd formal && python3 mutants.py
 
 netlist-mutants:      ## 264 random netlist faults (long)

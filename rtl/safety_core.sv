@@ -12,6 +12,7 @@
 //   P3  a command outside the envelope is never passed on, and removes torque
 //   P4  after a trip, only a press and release of the reset button re-arms
 //   P5  torque comes back only on a fresh zero-speed command
+//   P9  a reset that no start follows within WAIT_CYCLES expires
 //
 // Every all-zeros register value is the safe one, so a device that wakes up
 // without a reset wakes up tripped.
@@ -22,6 +23,7 @@ module safety_core #(
     // Times are in clock cycles, so the proof and the bitstream share the numbers.
     parameter int unsigned WDT_CYCLES  = 1_000_000,  // 100 ms at 10 MHz
     parameter int unsigned HOLD_CYCLES = 500_000,    // 50 ms: how long reset is held
+    parameter int unsigned WAIT_CYCLES = 50_000_000, // 5 s: how long it then waits for a start
     parameter int unsigned GAP_CYCLES  = 2_000,      // 200 us of silence ends a frame
     parameter int unsigned PUMP_HALF   = 500,        // 10 kHz output at 10 MHz
     parameter int unsigned MAX_GAP     = 5,          // counter may advance by 1..5
@@ -51,7 +53,7 @@ module safety_core #(
 
   localparam logic [1:0] TRIPPED = 2'd0, READY = 2'd1, RUN = 2'd2;
   localparam logic [2:0] F_POWER_ON = 3'd0, F_ESTOP = 3'd1, F_WATCHDOG = 3'd2,
-                         F_ENVELOPE = 3'd3, F_STATE = 3'd4;
+                         F_ENVELOPE = 3'd3, F_STATE = 3'd4, F_NO_START = 3'd5;
 
   logic [1:0] state_q;
   logic [2:0] fault_q;
@@ -124,13 +126,19 @@ module safety_core #(
   wire         zero_cmd = (f_v == '0) && (f_w == '0);
 
   // ------------------------------------------------------------------------
-  // Watchdog and state machine. Checks are in priority order: reasons to stop
-  // come before reasons to continue.
+  // Watchdog, start timer and state machine. Checks are in priority order: reasons
+  // to stop come before reasons to continue.
   // ------------------------------------------------------------------------
   localparam int unsigned WdtW = $clog2(WDT_CYCLES);
   logic        [WdtW-1:0] wdt_q;
   logic signed [15:0]     v_q, w_q;
   wire                    wdt_expired = (wdt_q >= WdtW'(WDT_CYCLES - 1));
+
+  // A reset stands for one look at the machine. If no start follows, that look goes
+  // out of date, so the reset expires and the button is needed again.
+  localparam int unsigned WaitW = $clog2(WAIT_CYCLES);
+  logic [WaitW-1:0] wait_q;
+  wire              wait_expired = (wait_q >= WaitW'(WAIT_CYCLES - 1));
 
   always_ff @(posedge clk_i) begin
     if (!rst_ni) begin
@@ -139,10 +147,12 @@ module safety_core #(
       synced_q   <= 1'b0;
       last_seq_q <= '0;
       wdt_q      <= '0;
+      wait_q     <= '0;
       v_q        <= '0;
       w_q        <= '0;
     end else begin
       wdt_q <= (state_q == RUN) ? wdt_q + 1'b1 : '0;
+      wait_q <= (state_q == READY) ? wait_q + 1'b1 : '0;
 
       if (!estop_ok) begin
         state_q <= TRIPPED;
@@ -156,7 +166,10 @@ module safety_core #(
 
           // Torque is still off. The first good frame only sets the counter, so
           // a frozen buffer cannot get past this state.
-          READY: if (frame_ok) begin
+          READY: if (wait_expired) begin
+            state_q <= TRIPPED;
+            fault_q <= F_NO_START;
+          end else if (frame_ok) begin
             synced_q   <= 1'b1;
             last_seq_q <= f_seq;
             if (fresh && zero_cmd) begin

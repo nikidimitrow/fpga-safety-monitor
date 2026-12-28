@@ -17,6 +17,14 @@
     "accepted": 0,
     "torque_dropped": false
   },
+  "stray_start_bytes": {
+    "before_the_frame": [
+      1,
+      2,
+      5
+    ],
+    "frames_lost": 0
+  },
   "legal_speeds_illegal_curve": {
     "off_vs_frame_end_us": -0.1,
     "heartbeat_still_on": true
@@ -29,10 +37,18 @@
     "latched_ns": 270,
     "restarts": false
   },
+  "reset_without_a_start": {
+    "expired_after_us": 5000000.0,
+    "late_start": false
+  },
   "noise_on_the_wire": {
     "random_bytes": 50000,
     "torque_enabled": false,
     "heartbeat_enabled": true
+  },
+  "clock_at_half_speed": {
+    "monitor_us": 199999.8,
+    "heartbeat_still_on": true
   },
   "clock_stops": {
     "pump_edges_in_500_ms": 0,

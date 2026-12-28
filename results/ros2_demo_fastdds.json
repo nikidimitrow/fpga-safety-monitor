@@ -8,31 +8,31 @@
     "watched_for_s": 3,
     "delay_ms_by_cause": {
       "watchdog": [
-        100.4,
-        99.4,
+        104.2,
         98.5,
-        97.5,
-        95.5,
-        95.5,
-        94.4,
-        93.5,
+        99.1,
+        97.4,
+        96.6,
+        93.4,
+        94.1,
+        93.3,
+        92.3,
         92.4,
-        91.4,
-        90.5,
-        90.4,
-        88.5,
+        90.3,
+        89.3,
+        88.4,
         87.5,
-        86.5,
-        85.5,
-        83.4,
-        83.4,
-        81.1,
-        100.4
+        86.7,
+        86.3,
+        83.5,
+        83.3,
+        81.6,
+        101.4
       ]
     },
     "injected_command_executed": 0,
     "nuisance_trips": 0,
-    "worst_sim_lag_ms": 2.41
+    "worst_pause_ms": 4.61
   },
   "planner frozen (SIGSTOP)": {
     "runs": 20,
@@ -41,31 +41,31 @@
     "watched_for_s": 3,
     "delay_ms_by_cause": {
       "watchdog": [
-        101.1,
-        99.4,
-        98.3,
-        82.5,
-        84.5,
-        95.5,
-        94.4,
-        93.4,
-        92.4,
-        90.5,
-        90.5,
+        100.4,
+        99.6,
+        97.3,
+        98.4,
+        95.6,
+        95.8,
+        94.0,
+        93.7,
+        92.5,
+        90.6,
+        90.3,
         89.5,
-        88.3,
-        87.8,
+        88.7,
+        92.8,
         86.4,
-        84.4,
-        84.4,
-        83.4,
+        85.5,
+        84.7,
+        85.0,
         82.4,
-        101.3
+        101.4
       ]
     },
     "injected_command_executed": 0,
     "nuisance_trips": 0,
-    "worst_sim_lag_ms": 2.96
+    "worst_pause_ms": 5.48
   },
   "bridge killed (kill -9)": {
     "runs": 20,
@@ -74,31 +74,31 @@
     "watched_for_s": 3,
     "delay_ms_by_cause": {
       "watchdog": [
-        99.1,
-        99.4,
+        99.8,
         98.4,
-        97.0,
-        96.4,
-        95.4,
+        98.9,
+        97.2,
+        96.0,
+        95.3,
+        94.3,
+        94.3,
+        92.5,
         94.4,
-        93.4,
-        92.4,
-        91.4,
+        91.9,
         89.4,
-        89.4,
-        88.4,
-        87.3,
-        85.3,
-        85.4,
-        84.3,
-        83.4,
-        82.4,
-        81.4
+        88.0,
+        88.2,
+        88.7,
+        84.7,
+        83.1,
+        83.7,
+        101.8,
+        100.2
       ]
     },
     "injected_command_executed": 0,
     "nuisance_trips": 0,
-    "worst_sim_lag_ms": 3.53
+    "worst_pause_ms": 5.2
   },
   "planner killed, timer bridge": {
     "runs": 20,
@@ -108,7 +108,7 @@
     "delay_ms_by_cause": {},
     "injected_command_executed": 0,
     "nuisance_trips": 0,
-    "worst_sim_lag_ms": 3.81
+    "worst_pause_ms": 6.46
   },
   "rogue node, illegal curve": {
     "runs": 20,
@@ -117,45 +117,47 @@
     "watched_for_s": 3,
     "delay_ms_by_cause": {
       "envelope": [
-        1.5,
-        2.4,
-        1.9,
-        2.1,
-        2.4,
-        1.8,
-        1.8,
-        2.1,
+        2.0,
         2.1,
         2.2,
-        2.7,
-        3.3,
-        3.7,
-        3.1,
-        2.0,
-        1.5,
-        1.9,
-        2.3,
+        2.5,
         2.6,
-        2.4
+        2.7,
+        1.9,
+        2.6,
+        2.1,
+        2.6,
+        2.5,
+        2.4,
+        3.0,
+        2.4,
+        1.7,
+        2.4,
+        2.1,
+        1.9,
+        1.5,
+        2.1
       ]
     },
     "injected_command_executed": 0,
-    "nuisance_trips": 0,
-    "worst_sim_lag_ms": 4.5
+    "nuisance_trips": 1,
+    "worst_pause_ms": 10.02
   },
   "rogue node, legal speeds": {
     "runs": 20,
-    "stopped": 2,
-    "still_driving": 18,
+    "stopped": 4,
+    "still_driving": 16,
     "watched_for_s": 3,
     "delay_ms_by_cause": {
       "watchdog": [
-        -1571.5,
-        955.1
+        981.3,
+        949.7,
+        -1808.0,
+        980.6
       ]
     },
     "injected_command_executed": 19,
     "nuisance_trips": 0,
-    "worst_sim_lag_ms": 3.61
+    "worst_pause_ms": 9.44
   }
 }
