@@ -43,7 +43,7 @@ make demo                               # about 7 minutes
 
 | | Statement | Where |
 | --- | --- | --- |
-| P1 | An open E-stop loop kills the output with no clock edge involved, and the trip is latched three edges later | `safety_core_props.svh` |
+| P1 | An open E-stop loop kills the output with no clock edge involved. The trip is latched at the third clock edge, unless the loop has closed again before the first | `safety_core_props.svh` |
 | P2 | Torque implies a fresh, valid frame within the last `WDT_CYCLES` cycles | |
 | P3 | The command on the output passed the envelope; a fresh one that fails removes torque on the next edge | |
 | P4 | After any loss of torque, and at power-up, only the button sequence re-arms | |
@@ -101,6 +101,25 @@ After changing any of them, run `make prove` again: the proof is for the values 
 
 To monitor something other than a wheeled machine, replace `rtl/envelope.sv` and
 `formal/envelope_props.svh`. Nothing else knows what the two numbers mean.
+
+## Status outputs
+
+For a display or a log, not for a safety function. `state_o` is 0 when tripped, 1 when the
+reset is done and the start has not come yet, and 2 when torque is permitted. `fault_o`
+names the first cause of the last trip:
+
+| `fault_o` | Cause |
+| --- | --- |
+| 0 | power-up or `rst_ni`; nothing has tripped since |
+| 1 | the E-stop loop opened |
+| 2 | no fresh command within `WDT_MS` |
+| 3 | a command outside the envelope |
+| 4 | the state register held a value that does not exist |
+| 5 | no start within `WAIT_MS` after a reset |
+
+The code stays until the next trip, also while the machine runs, so read it together with
+`state_o`. An E-stop loop that opens during a trip blocks the reset, but it does not change
+the code.
 
 ## Wiring
 
