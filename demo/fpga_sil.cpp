@@ -59,12 +59,20 @@ int main() {
     std::deque<uint8_t> line;            // bytes on their way through the UART
     unsigned shift = 0;
     int bits_left = 0, bit_clk = 0;
-    int64_t cycle = 0, release_at = -1, worst_lag = 0;
+    int64_t cycle = 0, release_at = -1, worst_pause = 0;
     int last_state = -1, last_torque = -1, last_v = 0, last_w = 0;
     std::string cmd;
-    const int64_t t0 = now_ns();
+    int64_t t0 = now_ns();
 
     for (;;) {
+        // When this machine pauses, the simulated clock pauses too instead of catching up.
+        // The monitor can look slower here than it is, but never more than 1 ms faster.
+        const int64_t late = now_ns() - (t0 + cycle * NS_PER_CLK);
+        if (late > SLICE * NS_PER_CLK) {
+            t0 += late;
+            if (late > worst_pause) worst_pause = late;
+        }
+
         uint8_t buf[256];
         const ssize_t n = read(port, buf, sizeof buf);
         for (ssize_t i = 0; i < n; i++) line.push_back(buf[i]);
@@ -78,7 +86,7 @@ int main() {
             } else if (cmd.rfind("estop ", 0) == 0) {
                 dut.estop_ni = cmd[6] == '1';
             } else if (cmd == "quit") {
-                printf("{\"worst_lag_ms\": %.2f}\n", double(worst_lag) / 1e6);
+                printf("{\"worst_pause_ms\": %.2f}\n", double(worst_pause) / 1e6);
                 return 0;
             }
             cmd.clear();
@@ -111,8 +119,7 @@ int main() {
             }
         }
 
-        const int64_t due = t0 + cycle * NS_PER_CLK, late = now_ns() - due;
-        if (late > worst_lag) worst_lag = late;
+        const int64_t due = t0 + cycle * NS_PER_CLK;
         const timespec wake{time_t(due / 1'000'000'000), long(due % 1'000'000'000)};
         clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &wake, nullptr);
     }

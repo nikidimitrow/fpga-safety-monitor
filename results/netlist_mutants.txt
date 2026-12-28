@@ -1,24 +1,21 @@
-safety_core: 160 mutants, 148 rejected by the proof, 12 still prove
-    const0  A[3] at safety_core.sv:145     same outputs (proved)
-    inv     B[0] at safety_core.sv:170     undecided, feeds last_seq_q
-    const1  A[14] at safety_core.sv:147     same outputs (proved)
-    const1  S[0] at safety_core.sv:162     same outputs (proved)
-    cnot1   A[9] at safety_core.sv:124     same outputs (proved)
-    const0  B[1] at safety_core.sv:83      same outputs (proved)
-    inv     A[4] at safety_core.sv:136     same outputs (proved)
-    const0  A[1] at safety_core.sv:64      same outputs (proved)
-    inv     A[1] at safety_core.sv:167     same outputs (proved)
-    cnot1   B[4] at safety_core.sv:173     undecided, feeds last_seq_q
-    const1  A[0] at safety_core.sv:155     same outputs (proved)
-    cnot1   A[9] at safety_core.sv:123     same outputs (proved)
-frame_check: 64 mutants, 57 rejected by the proof, 7 still prove
-    const1  A[22] at frame_check.sv:52      undecided, feeds data_q
-    cnot0   A[0] at frame_check.sv:65      same outputs (proved)
-    const1  A[28] at frame_check.sv:70      undecided, feeds data_q
-    cnot0   B[13] at frame_check.sv:34      same outputs (proved)
-    inv     A[20] at frame_check.sv:70      undecided, feeds data_q
-    cnot1   A[1] at frame_check.sv:65      same outputs (proved)
-    const0  B[0] at frame_check.sv:77      same outputs (proved)
+safety_core: 160 mutants, 149 rejected by the proof, 11 still prove
+    const0  A[2] at safety_core.sv:229     same outputs (proved)
+    cnot1   A[12] at safety_core.sv:180     undecided, feeds last_seq_q
+    const0  A[6] at safety_core.sv:228     same outputs (proved)
+    const0  Y[7] at safety_core.sv:172     same outputs (proved)
+    const0  B[14] at safety_core.sv:85      same outputs (proved)
+    inv     A[16] at safety_core.sv:157     same outputs (proved)
+    inv     B[2] at safety_core.sv:169     same outputs (proved)
+    const0  A[11] at safety_core.sv:141     same outputs (proved)
+    cnot1   A[10] at safety_core.sv:125     same outputs (proved)
+    const0  B[18] at safety_core.sv:89      same outputs (proved)
+    inv     A[9] at safety_core.sv:175     same outputs (proved)
+frame_check: 64 mutants, 59 rejected by the proof (2 of them by running out of time), 5 still prove
+    const1  A[21] at frame_check.sv:70      undecided, feeds data_q
+    cnot1   A[3] at frame_check.sv:62      same outputs (proved)
+    const0  B[0] at frame_check.sv:64      same outputs (proved)
+    const0  B[8] at frame_check.sv:47      same outputs (proved)
+    const0  A[0] at frame_check.sv:57      same outputs (proved)
 envelope: 40 mutants, 38 rejected by the proof, 2 still prove
     cnot0   A[12] at envelope.sv:39         same outputs (proved)
     const0  A[16] at envelope.sv:31         same outputs (proved)

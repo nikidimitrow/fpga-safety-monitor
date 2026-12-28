@@ -375,6 +375,23 @@ async def noise_on_the_wire(dut):
 
 
 @cocotb.test()
+async def clock_at_half_speed(dut):
+    """The oscillator drops to 5 MHz while the controller keeps driving. The UART cannot read
+    the computer any more, so no frame counts and the watchdog trips. It counts the same
+    slow clock, though, and takes twice as long."""
+    b = await bench(dut)
+    await b.arm()
+    await b.command(800, 200)
+    b.clock.stop()
+    Clock(dut.clk_i, 2 * CLK_NS, unit="ns").start()
+    cocotb.start_soon(b.drive(800, 200, 20))
+    t = await b.wait_off(300)
+    assert t is not None and 199_900 <= t <= 200_100 and b.fault == F_WATCHDOG
+    record("clock_at_half_speed", monitor_us=t,
+           heartbeat_still_on=int(dut.heartbeat_ok_o.value) == 1)
+
+
+@cocotb.test()
 async def clock_stops(dut):
     """The oscillator dies while driving. No logic can react, and none has to."""
     b = await bench(dut)

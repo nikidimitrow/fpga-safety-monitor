@@ -37,7 +37,7 @@ class Fpga:
                        stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.port = json.loads(self.p.stdout.readline())["port"]
         self.events, self.cv = [], threading.Condition()
-        self.lag = None
+        self.pause = None
         threading.Thread(target=self.listen, daemon=True).start()
 
     def listen(self):
@@ -47,7 +47,7 @@ class Fpga:
                 if "state" in e:
                     self.events.append(e)
                 else:
-                    self.lag = e["worst_lag_ms"]
+                    self.pause = e["worst_pause_ms"]
                 self.cv.notify_all()
 
     def say(self, text):
@@ -139,7 +139,7 @@ def scenario(name, mode, inject, seconds=3.0):
     print(f"{name:30} {'; '.join(said)}", flush=True)
     return {"runs": N, "stopped": stopped, "still_driving": still_on, "watched_for_s": seconds,
             "delay_ms_by_cause": delays, "injected_command_executed": obeyed,
-            "nuisance_trips": nuisance, "worst_sim_lag_ms": fpga.lag}
+            "nuisance_trips": nuisance, "worst_pause_ms": fpga.pause}
 
 
 # Each injection says when it struck ("at") and what it left behind.
