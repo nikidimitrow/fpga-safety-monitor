@@ -59,7 +59,7 @@ module frame_check #(
           crc_q <= '0;
           idx_q <= (rx_byte_i == SOF) ? 4'd1 : 4'd0;
         end
-        4'd1: begin
+        4'd1: if (rx_byte_i != SOF) begin   // another SOF may be the real one: stay here
           crc_q <= crc_step(crc_q, rx_byte_i);
           idx_q <= (rx_byte_i == DATA_ID) ? 4'd2 : 4'd0;
         end

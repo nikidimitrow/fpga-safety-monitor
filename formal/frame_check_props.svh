@@ -65,18 +65,30 @@
   end
 
   // P0, the other direction. A good frame is reported if it starts after a reset, after
-  // more than GAP_CYCLES of silence, or right after another reported frame.
+  // more than GAP_CYCLES of silence, right after another reported frame, or anywhere
+  // else as long as the nine bytes before it hold no false start, the pair A5 51.
+  //
+  //   f_due[k]  a good frame that began k bytes ago has to be reported
   reg  [31:0] f_quiet = '1;                     // cycles since the last byte
-  reg  [3:0]  f_run   = '0;                     // bytes since the last such start
-  wire [3:0]  f_run_now = (f_quiet > GAP_CYCLES) ? 4'd0 : f_run;
+  wire        f_gap   = (f_quiet > GAP_CYCLES);
+  reg         f_rest  = 1'b1;                   // no byte since a reset or a reported frame
+  wire [7:0]  f_false;                          // where in the last nine bytes a pair sits
+  genvar p;
+  generate
+    for (p = 0; p < 8; p = p + 1) begin : g_false
+      assign f_false[p] = (f_hist[8*p+:16] == 16'hA551);
+    end
+  endgenerate
+  reg  [9:1]  f_due   = '0;
   always @(posedge clk_i) begin
-    if (!rst_ni)              f_quiet <= '0;
-    else if (rx_valid_i)      f_quiet <= '0;
-    else if (f_quiet != '1)   f_quiet <= f_quiet + 1'b1;
-    if (!rst_ni)              f_run <= '0;
-    else if (rx_valid_i)      f_run <= frame_ok_o ? 4'd0 : (f_run_now == '1) ? '1 : f_run_now + 1'b1;
+    if (!rst_ni || rx_valid_i) f_quiet <= '0;
+    else if (f_quiet != '1)    f_quiet <= f_quiet + 1'b1;
+    if (!rst_ni)               f_rest <= 1'b1;
+    else if (rx_valid_i)       f_rest <= frame_ok_o;
+    if (!rst_ni)               f_due <= '0;
+    else if (rx_valid_i)       f_due <= {f_due[8:1] & {8{!f_gap}}, f_rest || f_gap || f_false == 0};
   end
-  always @* if (f_started && rst_ni && f_good && f_run_now == 9)
+  always @* if (f_started && rst_ni && f_good && f_due[9] && !f_gap)
     P0_none_missed: assert (frame_ok_o);
 
 `ifdef FORMAL_INVARIANTS
@@ -98,13 +110,19 @@
     end
   endgenerate
   generate
-    for (k = 1; k <= 9; k = k + 1) begin : g_run
-      always @(posedge clk_i) if (f_started && f_run_now == k && f_is[k]) I_in_step: assert (idx_q == k);
+    for (k = 1; k <= 9; k = k + 1) begin : g_due
+      always @(posedge clk_i) if (f_started && f_is[k]) begin
+        I_sof: assert (f_hist[8*k-1-:8] == 8'hA5);
+        if (f_due[k] && !f_gap) I_in_step: assert (idx_q == k);
+      end
+      if (k >= 2) begin : g_id
+        always @(posedge clk_i) if (f_started && f_is[k]) I_id: assert (f_hist[8*k-9-:8] == 8'h51);
+      end
     end
   endgenerate
   always @(posedge clk_i) if (f_started) begin
     I_idx_range: assert (idx_q <= 9);
     I_gap:       assert (gap_q == ((f_quiet > GAP_CYCLES) ? GAP_CYCLES : f_quiet));
-    I_at_rest:   assert (f_run_now != 0 || idx_q == 0);
+    I_at_rest:   assert (!(f_rest || f_gap) || idx_q == 0);
   end
 `endif

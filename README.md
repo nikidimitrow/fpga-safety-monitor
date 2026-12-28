@@ -24,7 +24,7 @@ a board, not certified, and not a safety device on its own: see [Limits](#limits
 tools/setup.sh                          # tools into their own environment, needs micromamba
 micromamba activate fpga-safety-monitor
 make prove                              # 2 minutes on two cores
-make mutants                            # 7 minutes: 17 deliberate mistakes, all must be caught
+make mutants                            # 7 minutes: 18 deliberate mistakes, all must be caught
 make sim                                # 2 minutes: fault injection at the UART pin
 make synth crc                          # under a minute
 make netlist-mutants                    # 12 minutes: 264 random netlist faults
@@ -52,7 +52,7 @@ make demo                               # about 8 minutes
 | P7 | With torque on, the pump pin switches every `PUMP_HALF` cycles; with torque off, the pin and the command are zero | |
 | P8 | The fault code names the first cause of the trip and keeps it | |
 | P9 | A reset that no start follows within `WAIT_CYCLES` cycles expires, and the button is needed again | |
-| P0 | A reported frame is the last ten bytes on the wire, and a clean one that follows silence or another good frame is never missed | `frame_check_props.svh` |
+| P0 | A reported frame is the last ten bytes on the wire. A clean one is missed only if a false start, `A5 51`, lies in the nine bytes before it, and never after silence or another good frame | `frame_check_props.svh` |
 | E1 | The envelope equals three integer inequalities, for all 2^32 inputs | `envelope_props.svh` |
 
 The one assumption is a power-on reset. Bytes, E-stop, button and later resets are free

@@ -184,6 +184,21 @@ async def every_single_bit_flip(dut):
 
 
 @cocotb.test()
+async def stray_start_bytes(dut):
+    """0xA5 is how a frame begins. A few of them just before a good frame do not hide it."""
+    b = await bench(dut)
+    await b.arm()
+    counts = (1, 2, 5)
+    for n in counts:
+        await b.send(b"\xa5" * n)
+        await b.command(500 + n, 100)
+        await Timer(10, unit="us")
+        assert b.on and b.output == (500 + n, 100)
+        await b.drive(800, 200, 1)
+    record("stray_start_bytes", before_the_frame=list(counts), frames_lost=0)
+
+
+@cocotb.test()
 async def legal_speeds_illegal_curve(dut):
     """1.8 m/s is legal, 1.2 rad/s is legal, together they pull 2.16 m/s^2."""
     b = await bench(dut)
