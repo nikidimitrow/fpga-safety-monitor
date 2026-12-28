@@ -1,0 +1,2 @@
+# LF on every system: with CRLF, tools/setup.sh does not start on Linux.
+* text=auto eol=lf

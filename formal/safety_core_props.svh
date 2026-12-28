@@ -97,7 +97,8 @@
   // ==========================================================================
 
   // P1. An open E-stop loop kills the output in the same instant, with or without
-  //     a running clock, and the trip is latched three clock edges later.
+  //     a running clock. The trip is latched at the third clock edge, unless the loop
+  //     has closed again before the first.
   always @* P1_estop_is_immediate: assert (estop_ni || !pump_o);
   always @(posedge clk_i)
     if (f_edges > 3 && !$past(estop_ni, 3))
