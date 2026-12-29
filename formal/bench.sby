@@ -1,0 +1,28 @@
+# The test bench for a board's supply, bench/power_bench.sv, at the parameters that go into
+# the bitstream.
+#
+#   core    B1..B8, for any commands, any rail and any frames, without a time bound
+#   cover   the good paths exist (short timers, so that traces stay readable)
+
+[tasks]
+core
+cover
+
+[options]
+core: mode prove
+core: depth 3
+cover: mode cover
+cover: depth 40
+
+[engines]
+core: smtbmc z3
+cover: smtbmc z3
+
+[script]
+read_verilog -formal -sv -DFORMAL_BENCH -DFORMAL_INVARIANTS power_bench.sv
+cover: chparam -set US_CYCLES 2 -set OFF_US 3 power_bench
+prep -top power_bench
+
+[files]
+../bench/power_bench.sv
+power_bench_props.svh

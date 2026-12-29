@@ -23,10 +23,10 @@ measured on it. Not certified, and not a safety device on its own: see [Limits](
 ```
 tools/setup.sh                          # tools into their own environment, needs micromamba
 micromamba activate fpga-safety-monitor
-make prove                              # 4 minutes on two cores
-make mutants                            # 11 minutes: 18 deliberate mistakes, all must be caught
-make sim                                # 5 minutes: fault injection at the UART pin
-make synth bit crc                      # a minute; bit is for the board, see below
+make prove                              # 6 minutes on two cores
+make mutants                            # 14 minutes: 18 deliberate mistakes, all must be caught
+make sim                                # 7 minutes: fault injection at the UART pin
+make synth bit bench-bit crc            # two minutes; bit and bench-bit are for the board
 make netlist-mutants                    # 21 minutes: 264 random netlist faults
 ```
 
@@ -47,6 +47,10 @@ oscilloscope:
 make load                               # needs openFPGALoader
 make board-check                        # two minutes, asks for the button and the E-stop loop
 ```
+
+The same board can also be the test bench of another one. It cuts the supply at a set
+microsecond, makes sure that the 3.3 V are really gone, and counts:
+[`bench/README.md`](bench/README.md).
 
 ## What is proved
 
@@ -230,6 +234,7 @@ formal/   properties, SymbiYosys tasks, both mutation scripts
 sim/      cocotb fault injection, with a plain heartbeat watchdog for comparison
 demo/     real ROS 2 nodes against the RTL in real time
 board/    the version for a GateMateA1-EVB, and the script that checks it from a PC
+bench/    the same board as a test bench for another one: supply, reset, sign of life
 host/     reference encoder for the frame
 syn/      GateMate constraints for `make synth`
 tools/    environment setup, CRC comparison

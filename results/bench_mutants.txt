@@ -1,0 +1,17 @@
+mutant         bounded, real timers         bounded, short timers            proof, real timers                           time
+(bench)        finds nothing                finds nothing                    PASS                                           83 s   # no change
+no_wait        B2_down at 4                 B2_down at 4                     does not close (B5_cuts)                        2 s   # the supply may return before the rail is down
+comes_back     finds nothing                B2_down at 12                    does not close (B2_down)                        3 s   # a rail that returns while the board is off does not hold the supply back
+bounce         finds nothing                B2_down at 12                    does not close (I_low)                          3 s   # a rail that bounces does not start the wait again
+count_dead     finds nothing                B5_cuts at 20                    does not close (I_ran)                          5 s   # a cut counts although the board never had its 3.3 V
+count_early    finds nothing                B5_cuts at 14                    does not close (B5_cuts)                        2 s   # a cut counts when the supply goes off, not when the rail is down
+one_late       finds nothing                B3_off at 13                     does not close (B3_off)                         2 s   # the set time is compared with > instead of >=
+long_first     finds nothing                B3_off at 14                     does not close (I_time)                         2 s   # the first microsecond is one clock cycle too long
+wrap           finds nothing                finds nothing                    does not close (I_time)                        18 s   # the clock starts again at zero after 268 seconds
+sticky_cut     finds nothing                B8_pins at 13                    does not close (B8_pins)                        3 s   # the set time outlives its cut
+sticky_dip     finds nothing                B1_asked at 18                   does not close (I_length)                       4 s   # the length of a dip outlives it, so the next cut is a dip
+echo           B8_pins at 4                 B8_pins at 4                     does not close (B8_pins)                        2 s   # a command that arrives twice is carried out twice
+stale_on       finds nothing                B1_asked at 21                   does not close (I_asked)                        5 s   # ON is remembered while the supply is on, so a cut does not last
+deaf_dip       finds nothing                B1_asked at 12                   does not close (B1_asked)                       3 s   # OFF in a dip is lost and the supply comes back
+
+13 mutants. Missed by the bounded check with real timers: 11, with short timers: 1, by the proof and cover: 0.

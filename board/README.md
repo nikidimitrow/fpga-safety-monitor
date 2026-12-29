@@ -60,6 +60,10 @@ The PC plays the controller for two minutes, breaks the commands in the same way
 `sim/test_faults.py`, and compares every answer. It asks for the button five times and for the
 E-stop wire once. `RESULTS_JSON=results/board.json make board-check` also keeps the numbers.
 
+`damaged_report_lines` may be above zero and says nothing about the monitor. The firmware on
+the RP2040 passes on a few wrong bytes where its receive buffer of 4096 bytes wraps, at least
+in the version of December 2026. The command of such a line is sent again.
+
 ## Measure it
 
 `board/check.py --drive 800 200` keeps driving for as long as you like. Ctrl-C ends the

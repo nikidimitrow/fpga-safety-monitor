@@ -1,0 +1,11 @@
+# Olimex GateMateA1-EVB, Rev. A to C
+Pin_in  "clk_i"      Loc = "IO_SB_A8" | SCHMITT_TRIGGER=true | PULLDOWN=true;  # 10 MHz, jumper CLK0_EN1
+Pin_in  "uart_rx_i"  Loc = "IO_SA_A6" | PULLUP=true;                           # RP2040 GPIO12
+Pin_out "uart_tx_o"  Loc = "IO_SA_B6";                                         # RP2040 GPIO13
+Pin_out "led_no"     Loc = "IO_SB_B6";                                         # FPGA_LED1
+
+# Header BANK_NA1. Pin 1 is the supply of the bank, pin 2 is ground, 3 to 11 are the monitor's.
+Pin_out "power_o"    Loc = "IO_NA_A5";                                         # 13
+Pin_out "reset_o"    Loc = "IO_NA_B5";                                         # 14
+Pin_in  "rail_i"     Loc = "IO_NA_A6" | SCHMITT_TRIGGER=true | PULLDOWN=true;  # 15
+Pin_in  "frames_i"   Loc = "IO_NA_B6" | SCHMITT_TRIGGER=true | PULLDOWN=true;  # 16

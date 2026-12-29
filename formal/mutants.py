@@ -8,10 +8,13 @@ Each mutant is a small, plausible mistake in the RTL. Three checks look at it:
   bounded, short timers   60 clock cycles from reset, timers cut to a few cycles
   proof, real timers      the unbounded proof from monitor.sby
 
+For the test bench it is 30 cycles both times, and the proof is the one from bench.sby.
+
 A bounded check that finds nothing says "nothing in 80 cycles". The proof either
 closes or it does not; for a mutant it must not.
 
-    python3 mutants.py            all of them
+    python3 mutants.py            all of them, in the monitor
+    python3 mutants.py --bench    all of them, in the test bench for another board
     python3 mutants.py NAME ...   only these
 """
 import os
@@ -23,9 +26,11 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RTL = os.path.join(HERE, "..", "rtl")
-RTL_FILES = ["safety_core.sv", "frame_check.sv", "envelope.sv"]
-PROPS = ["safety_core_props.svh", "frame_check_props.svh", "envelope_props.svh"]
+ROOT = os.path.join(HERE, "..")
+RTL_FILES = ["safety_core.sv", "frame_check.sv", "envelope.sv", "power_bench.sv"]
+RTL = {f: os.path.join(ROOT, "bench" if f == "power_bench.sv" else "rtl", f) for f in RTL_FILES}
+PROPS = ["safety_core_props.svh", "frame_check_props.svh", "envelope_props.svh",
+         "power_bench_props.svh"]
 
 SHORT = ("chparam -set WDT_CYCLES 24 -set HOLD_CYCLES 3 -set WAIT_CYCLES 24 -set PUMP_HALF 2 "
          "-set GAP_CYCLES 20 safety_core")
@@ -96,6 +101,36 @@ MUTANTS = [
      [("if (fresh && zero_cmd) begin", "if (1'b0) begin")]),
 ]
 
+BENCH_MUTANTS = [(name, "bench", "power_bench.sv", what, edits) for name, what, edits in [
+    ("no_wait", "the supply may return before the rail is down",
+     [("FALLING: if (down) ", "FALLING: if (1'b1) "), ("if (on_q && down) ", "if (on_q) ")]),
+    ("comes_back", "a rail that returns while the board is off does not hold the supply back",
+     [("if (on_q && down) ", "if (on_q) ")]),
+    ("bounce", "a rail that bounces does not start the wait again",
+     [("if (power_o || rail_o) low_q <= '0;\n      else if (!down)        low_q",
+       "if (power_o)                low_q <= '0;\n      else if (!down && !rail_o) low_q")]),
+    ("count_dead", "a cut counts although the board never had its 3.3 V",
+     [("if (power_o && rail_o) ran_q <= 1'b1;", "if (power_o) ran_q <= 1'b1;")]),
+    ("count_early", "a cut counts when the supply goes off, not when the rail is down",
+     [("if (state_o == FALLING && next == OFF) begin", "if (off_now && next == FALLING) begin")]),
+    ("one_late", "the set time is compared with > instead of >=",
+     [("time_o >= cut_at_q", "time_o > cut_at_q")]),
+    ("long_first", "the first microsecond is one clock cycle too long",
+     [("        pre_q  <= PreW'(1);", "        pre_q  <= '0;")]),
+    ("wrap", "the clock starts again at zero after 268 seconds",
+     [("if (tick && time_o != FOREVER)", "if (tick)")]),
+    ("sticky_cut", "the set time outlives its cut",
+     [("      if (off_now)                      armed_o <= 1'b0;\n", "")]),
+    ("sticky_dip", "the length of a dip outlives it, so the next cut is a dip",
+     [("      if (state_o == DIP && next != DIP) dip_q  <= '0;\n", "")]),
+    ("echo", "a command that arrives twice is carried out twice",
+     [("cmd_valid_i && (first_q || cmd_seq_i != ack_o)", "cmd_valid_i")]),
+    ("stale_on", "ON is remembered while the supply is on, so a cut does not last",
+     [("if (state_o != DIP && !power_o && !on_now) on_q <= 1'b1;", "on_q <= 1'b1;")]),
+    ("deaf_dip", "OFF in a dip is lost and the supply comes back",
+     [("(next == UP || next == DIP)) next = FALLING;", "next == UP && state_o == UP) next = FALLING;")]),
+]]
+
 
 def sby(workdir, name, mode, depth, engine, script, timeout=600):
     """Run one SymbiYosys job; return (verdict, first failed requirement, step)."""
@@ -114,8 +149,8 @@ def sby(workdir, name, mode, depth, engine, script, timeout=600):
         return "TIMEOUT", "", ""
     m = re.search(r"DONE \((\w+)", out)
     verdict = m.group(1) if m else "ERROR"
-    # Prefer a requirement (P.. or E..) over a helper invariant (I_..).
-    hits = re.findall(r"failed assertion \S*?([PEI]\d?\w*) at \S+(?: step (\d+))?", out)
+    # Prefer a requirement (P.., E.. or B..) over a helper invariant (I_..).
+    hits = re.findall(r"failed assertion \S*?([PEBI]\d?\w*) at \S+(?: step (\d+))?", out)
     hits.sort(key=lambda h: h[0].startswith("I_"))
     return verdict, (hits[0][0] if hits else ""), (hits[0][1] if hits else "")
 
@@ -126,6 +161,13 @@ def scripts(part):
         s = ["read_verilog -formal -sv -DFORMAL_ENVELOPE envelope.sv", "prep -top envelope"]
         job = ("bmc", 1, "smtbmc z3", s)
         return job, job, job
+    if part == "bench":
+        rd = "read_verilog -formal -sv -DFORMAL_BENCH{} power_bench.sv"
+        short = "chparam -set US_CYCLES 2 -set OFF_US 3 power_bench"
+        top = "prep -top power_bench"
+        return (("bmc", 30, "abc bmc3", [rd.format(""), top]),
+                ("bmc", 30, "abc bmc3", [rd.format(""), short, top]),
+                ("prove", 3, "smtbmc z3", [rd.format(" -DFORMAL_INVARIANTS"), top]))
     if part == "frame":
         rd = "read_verilog -formal -sv -DFORMAL_FRAME{} frame_check.sv"
         short = "chparam -set GAP_CYCLES 20 frame_check"
@@ -150,7 +192,7 @@ def cover_job():
 def run(name, part, fname, edits):
     with tempfile.TemporaryDirectory(prefix=f"mutant_{name}_") as d:
         for f in RTL_FILES:
-            shutil.copy(os.path.join(RTL, f), d)
+            shutil.copy(RTL[f], d)
         for f in PROPS:
             shutil.copy(os.path.join(HERE, f), d)
         path = os.path.join(d, fname)
@@ -193,8 +235,11 @@ def main():
     table = [("original", "envelope", "envelope.sv", "no change", []),
              ("original", "frame", "frame_check.sv", "no change", []),
              ("original", "core", "safety_core.sv", "no change", [])] + MUTANTS
-    if want:
-        table = [m for m in table if m[0] in want]
+    bench = [("original", "bench", "power_bench.sv", "no change", [])] + BENCH_MUTANTS
+    if want == ["--bench"]:
+        table = bench
+    elif want:
+        table = [m for m in table + bench if m[0] in want]
     print(f"{'mutant':14} {'bounded, real timers':28} {'bounded, short timers':32} "
           f"{'proof, real timers':44} time")
     missed = [0, 0, 0]
