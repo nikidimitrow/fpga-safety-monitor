@@ -15,8 +15,8 @@ planner -> bridge --UART--> frame check -> envelope -> state machine ---> v, w s
                                           E-stop loop -------> pump output -> charge pump -> STO
 ```
 
-**Status.** Simulated, proved, placed and routed for a GateMate CCGM1A1. Not yet run on
-a board, not certified, and not a safety device on its own: see [Limits](#limits).
+**Status.** Simulated, proved, and built for a board with a GateMate CCGM1A1, but not yet
+measured on it. Not certified, and not a safety device on its own: see [Limits](#limits).
 
 ## Run it
 
@@ -25,8 +25,8 @@ tools/setup.sh                          # tools into their own environment, need
 micromamba activate fpga-safety-monitor
 make prove                              # 4 minutes on two cores
 make mutants                            # 11 minutes: 18 deliberate mistakes, all must be caught
-make sim                                # 4 minutes: fault injection at the UART pin
-make synth crc                          # under a minute
+make sim                                # 5 minutes: fault injection at the UART pin
+make synth bit crc                      # a minute; bit is for the board, see below
 make netlist-mutants                    # 21 minutes: 264 random netlist faults
 ```
 
@@ -37,6 +37,15 @@ behind a serial port:
 make sil                                # in the environment above
 source /opt/ros/jazzy/setup.bash        # any shell with ROS 2 Jazzy and python3-serial
 make demo                               # about 7 minutes
+```
+
+On an Olimex GateMateA1-EVB a PC plays the controller, breaks the commands and compares the
+answers. [`board/README.md`](board/README.md) has the wiring, and what to measure with an
+oscilloscope:
+
+```
+make load                               # needs openFPGALoader
+make board-check                        # two minutes, asks for the button and the E-stop loop
 ```
 
 ## What is proved
@@ -186,8 +195,8 @@ they are read.
 **GateMate CCGM1A1.** 1,377 of 40,960 LUT halves, 242 flip-flops, one clock buffer. Timing
 is met at the 10 MHz needed. nextpnr's summary says 35 to 38 MHz over five placement seeds,
 but do not count on it: for this netlist its critical path leaves out the multiplier of the
-envelope. The version before had that path in the report and reached 21 to 23 MHz. Pins
-other than the clock are not assigned.
+envelope. The version for the board has that path in the report and reaches 21 to 22 MHz at
+the same core voltage. Pins other than the clock are not assigned here; `board/` has them.
 
 ## Limits
 
@@ -202,6 +211,11 @@ other than the clock are not assigned.
   the computer and the watchdog trips, but it counts the same slow clock: 200 ms instead of
   100 at half the speed, with the pump still running at 5 kHz. The charge pump has to drop
   out at a frequency that fits the reaction time you need.
+- **A clock that stops and comes back is not a trip.** While it stands still there are no
+  pump edges, so no torque. Then the monitor goes on where it was, and nobody has pressed the
+  button: after half a second without a clock the pump ran for another 90 ms until the
+  watchdog tripped, and after 30 ms nothing tripped at all. If that matters, the restart
+  interlock has to sit behind the charge pump.
 - **Each command is judged on its own.** Acceleration has no limit: from +2 m/s to -2 m/s in
   one frame is accepted, so the drives have to ramp.
 - **It checks the command, not the motion.** If a drive disobeys, the monitor does not know.
@@ -215,8 +229,9 @@ rtl/      the design; safety_core.sv is the part that decides
 formal/   properties, SymbiYosys tasks, both mutation scripts
 sim/      cocotb fault injection, with a plain heartbeat watchdog for comparison
 demo/     real ROS 2 nodes against the RTL in real time
+board/    the version for a GateMateA1-EVB, and the script that checks it from a PC
 host/     reference encoder for the frame
-syn/      GateMate constraints
+syn/      GateMate constraints for `make synth`
 tools/    environment setup, CRC comparison
 results/  raw output of the runs quoted above
 ```

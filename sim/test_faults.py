@@ -401,3 +401,29 @@ async def clock_stops(dut):
     assert not isinstance(edge, Edge), "no clock, so no edges for the charge pump"
     assert int(dut.heartbeat_ok_o.value) == 1  # a watchdog with a level output says go
     record("clock_stops", pump_edges_in_500_ms=0, heartbeat_still_on=True)
+
+
+@cocotb.test()
+async def clock_stops_and_returns(dut):
+    """The oscillator comes back while the controller keeps driving. The registers hold what
+    they held, so the pump goes on and nobody has pressed the button. After a short stop that
+    is all; after a long one the counter has moved on too far, and the watchdog trips."""
+    b = await bench(dut)
+    await b.arm()
+    cocotb.start_soon(b.drive(800, 200, 255))
+    clock, ran_on_us = b.clock, []
+    for stopped_ms in (30, 500):
+        await Timer(100, unit="ms")
+        assert b.on
+        clock.stop()
+        await Timer(stopped_ms, unit="ms")
+        clock = Clock(dut.clk_i, CLK_NS, unit="ns")
+        clock.start()
+        back = now_us()
+        await Edge(dut.pump_o)
+        assert now_us() - back < 51, "the pump runs again"
+        await First(Edge(dut.torque_ok_o), Timer(400, unit="ms"))
+        ran_on_us.append(None if b.on else round(now_us() - back, 1))
+    assert ran_on_us[0] is None and ran_on_us[1] < 100_000 and b.fault == F_WATCHDOG
+    record("clock_stops_and_returns", stopped_ms=[30, 500], pump_ran_on_for_us=ran_on_us,
+           button_pressed=False)

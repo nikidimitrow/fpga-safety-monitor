@@ -53,5 +53,16 @@
   "clock_stops": {
     "pump_edges_in_500_ms": 0,
     "heartbeat_still_on": true
+  },
+  "clock_stops_and_returns": {
+    "stopped_ms": [
+      30,
+      500
+    ],
+    "pump_ran_on_for_us": [
+      null,
+      90050.0
+    ],
+    "button_pressed": false
   }
 }
