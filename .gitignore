@@ -1,4 +1,6 @@
 build/
 formal/monitor/
 formal/monitor_*/
+formal/bench/
+formal/bench_*/
 __pycache__/

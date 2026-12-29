@@ -20,4 +20,4 @@ jobs:
       - name: Proofs, broken variants, fault injection, place and route, bitstream
         run: |
           micromamba activate fpga-safety-monitor
-          make lint prove mutants sim synth bit crc
+          make lint prove mutants sim synth bit bench-bit bench-try crc
