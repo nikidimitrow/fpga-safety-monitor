@@ -163,18 +163,25 @@ def a_minute_of_driving(b):
     b.start()
     rng = random.Random(7)
     sent = [(rng.randint(-900, 2000), rng.randint(-700, 700)) for _ in range(3000)]
-    b.longest_gap, b.unreadable = 0.0, 0
-    got = b.drive(sent, tripped)
-    gap = round(b.longest_gap * 1000, 1)
-    got += b.drive([STAND] * 5)
-    expect(b.now.state == RUN, f"torque goes, {FAULT[b.now.fault]}; the longest time between "
-                               f"two commands was {gap} ms on the PC")
-    seen = {(r.v, r.w) for r in got}
-    missing, strange = set(sent) - seen, seen - set(sent) - {STAND}
-    expect(not missing and not strange,
-           f"{len(missing)} commands not seen on the output and {len(strange)} that nobody "
-           f"sent; {b.unreadable} report lines were unreadable")
-    return {"commands": len(sent), "missing": 0, "trips": 0, "longest_gap_ms": gap}
+    b.longest_gap = 0.0
+    seen, todo, damaged = set(), sent, 0
+    while todo:
+        b.unreadable = 0
+        seen |= {(r.v, r.w) for r in b.drive(todo, tripped)}
+        gap = round(b.longest_gap * 1000, 1)
+        seen |= {(r.v, r.w) for r in b.drive([STAND] * 5)}
+        expect(b.now.state == RUN, f"torque goes, {FAULT[b.now.fault]}; the longest time "
+                                   f"between two commands was {gap} ms on the PC")
+        # A command shows in one report line, and the USB bridge may damage that. Such commands
+        # are sent again. One damaged line hides two of them at most.
+        todo = [c for c in sent if c not in seen]
+        expect(len(todo) <= 2 * b.unreadable, f"{len(todo)} commands not seen on the output, "
+                                              f"and only {b.unreadable} unreadable report lines")
+        damaged += b.unreadable
+    strange = seen - set(sent) - {STAND}
+    expect(not strange, f"{len(strange)} commands on the output that nobody sent")
+    return {"commands": len(sent), "missing": 0, "trips": 0, "longest_gap_ms": gap,
+            "damaged_report_lines": damaged}
 
 
 def damaged_frames(b):
