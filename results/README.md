@@ -4,7 +4,8 @@ Every number in the main README comes from these files. They were recorded on
 22 December 2026 on a two-core cloud machine (Xeon at 2.3 GHz, Linux 6.18, no real-time
 kernel) with Yosys 0.72, SymbiYosys b21f778, Z3 5.5.0, Verilator 5.054, cocotb 2.1.0,
 nextpnr 0.11.1 and ROS 2 Jazzy from RoboStack (rclpy 7.1.13, rmw_fastrtps_cpp 8.4.5,
-rmw_cyclonedds_cpp 2.2.4), with `ROS_LOCALHOST_ONLY=1`.
+rmw_cyclonedds_cpp 2.2.4), with `ROS_LOCALHOST_ONLY=1`. On 28 December
+`fault_injection.json` was recorded again with one test more; its other numbers did not change.
 
 | File | Made by | What it holds |
 | --- | --- | --- |
